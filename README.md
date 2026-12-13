@@ -33,32 +33,32 @@ One **Master Orchestrator** workflow chains five sub-workflows end to end, trigg
 Below are screenshots of the Master Orchestrator and individual n8n workflows, showing the pipeline running end to end.
 
 **Master Orchestrator — full pipeline run**
-![Master Orchestrator](<img width="1721" height="482" alt="Master Workflow" src="https://github.com/user-attachments/assets/23c55a70-b4eb-4339-be28-b9e244b97d45" />
-)
+
+![Master Orchestrator](screenshots/master_orchestrator.png)
 
 **WF1 — Data Ingestion**
-![WF1 Ingestion](<img width="1580" height="527" alt="Data Ingestion" src="https://github.com/user-attachments/assets/e6ec59d2-3584-448b-a0b9-811dafc48ac7" />
-)
+
+![WF1 Ingestion](screenshots/wf1_ingestion.png)
 
 **WF2 — Data Cleaning**
-![WF2 Cleaning](<img width="1827" height="541" alt="Data Cleaning   Validation" src="https://github.com/user-attachments/assets/399e800d-6484-4810-b09e-3cfabec6759b" />
-)
+
+![WF2 Cleaning](screenshots/wf2_cleaning.png)
 
 **WF3 — SQL Load**
-![WF3 SQL Load](<img width="1372" height="392" alt="SQL Data load" src="https://github.com/user-attachments/assets/bc7b90a9-0700-44b5-a0ac-a4e59e17d32a" />
-)
+
+![WF3 SQL Load](screenshots/wf3_sql_load.png)
 
 **WF4 — Anomaly Detection**
-![WF4 Anomaly Detection](<img width="1627" height="600" alt="Anomaly Detection" src="https://github.com/user-attachments/assets/8e75ba32-973f-429a-9be7-32c55954a47e" />
-)
+
+![WF4 Anomaly Detection](screenshots/wf4_anomaly_detection.png)
 
 **WF5 — Email Alerts**
-![WF5 Email Alerts](<img width="1780" height="636" alt="Email Alert" src="https://github.com/user-attachments/assets/c674df32-9e69-4922-8c70-aca6dc51de2f" />
-)
+
+![WF5 Email Alerts](screenshots/wf5_email_alerts.png)
 
 **Sample of Email alert**
-![Email Alert sample](<img width="727" height="662" alt="sample for email draft" src="https://github.com/user-attachments/assets/ce954d79-4028-4f2c-bb10-768d83c12586" />)
 
+![Email Alert sample](screenshots/email_alert_sample.png)
 
 ---
 
@@ -90,17 +90,13 @@ Two dashboards, deliberately no more — built on a join of the cleaned telemetr
 Published to Power BI Service with automatic refresh every 3 hours — decoupled from the n8n pipeline, with WF5's alert email covering urgency in between refreshes.
 
 **Screenshots of Power BI dashboards**
-![Performance Dashboard](<img width="1337" height="762" alt="Performance dashboard" src="https://github.com/user-attachments/assets/121ce7e0-5de9-437f-a678-155e33b82460" />
-)
+![Performance Dashboard](dashboards/screenshots/performance_dashboard.png)
 
-![Performance Trends Dashboard](<img width="1345" height="760" alt="Performance Trends dashboard" src="https://github.com/user-attachments/assets/7dbd7249-504d-47d0-a5e5-996d0eecb00e" />
-)
+![Performance Trends Dashboard](dashboards/screenshots/performance_trends.png)
 
-![Anomaly Detection](<img width="1627" height="600" alt="Anomaly Detection" src="https://github.com/user-attachments/assets/cd70ca0d-026b-4b15-8845-e504ffe0aabe" />
-)
+![Anomaly Dashboard](dashboards/screenshots/anomaly_dashboard.png)
 
-![Anomaly Log dashboard](<img width="1342" height="775" alt="Anomaly Log dashboard" src="https://github.com/user-attachments/assets/d877d2e4-0294-4a11-ba61-57ae92801946" />
-)
+![Anomaly Log dashboard](dashboards/screenshots/anomaly_log.png)
 ---
 
 ## 🧠 Key Engineering Decisions
