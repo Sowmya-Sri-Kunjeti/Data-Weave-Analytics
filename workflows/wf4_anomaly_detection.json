@@ -1,0 +1,240 @@
+{
+  "name": "WF4 - Anomaly_Detection",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "wind_turbine_data_v2",
+          "mode": "list",
+          "cachedResultName": "wind_turbine_data_v2"
+        },
+        "returnAll": true,
+        "options": {}
+      },
+      "id": "531bc980-88f9-4f15-aac7-6851921a494c",
+      "name": "Select rows from a table",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -528,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(item => {\n\n    const row = item.json;\n\n    const timestampKey = Object.keys(row).find(key =>\n        key.replace(/\\uFEFF/g, \"\").toLowerCase().includes(\"date\")\n    );\n\n    const Original_Timestamp = timestampKey ? row[timestampKey] : null;\n\n    const Validation_Status = row.Validation_Status || \"\";\n    const Missing_Count = Number(row.Missing_Count || 0);\n    const Impossible_Value_Count = Number(row.Impossible_Value_Count || 0);\n    const Duplicate_Status = row.Duplicate_Status || \"\";\n\n    const Wind_Speed = Number(row.Wind_speed || 0);\n    const Power = Number(row.Power || 0);\n    const Potential_Power = Number(row.Potential_power_default_PC || 0);\n\n    const power_pct = Potential_Power > 0 ? Power / Potential_Power : 0;\n\n    const Performance_Index = Number(row.Performance_Index || 1);\n    const Gear_Oil_Temp = Number(row.Gear_oil_temperature || 0);\n    const Transformer_Temp = Number(row.Transformer_temperature || 0);\n    const Nacelle_Temp = Number(row.Nacelle_temperature || 0);\n    const Grid_Voltage = Number(row.Grid_voltage || 0);\n    const Grid_Frequency = Number(row.Grid_frequency || 0);\n    const Tower_Acc_X = Number(row.Tower_Acceleration_X || 0);\n    const Tower_Acc_Y = Number(row.Tower_Acceleration_y || 0);\n    const Drive_Train_Acceleration = Number(row.Drive_train_acceleration || 0);\n\n    let data_quality_status = \"VALID\";\n    let anomaly_array = [];\n    let dq_reasons = [];\n    let turbine_reasons = [];\n    let actions = [];\n\n    if (Impossible_Value_Count > 0 || Validation_Status !== \"Valid\") {\n        data_quality_status = \"CRITICAL\";\n        dq_reasons.push(\"Impossible or corrupted telemetry detected\");\n    } else if (Missing_Count > 0 || Duplicate_Status !== \"Original\") {\n        data_quality_status = \"WARNING\";\n        dq_reasons.push(\"Missing or duplicate telemetry detected\");\n    }\n\n    if (Wind_Speed > 5 && (power_pct < 0.70 || Performance_Index < 0.80)) {\n        anomaly_array.push(\"PERFORMANCE\");\n        turbine_reasons.push(\"Critical performance degradation\");\n        actions.push(\"Schedule immediate aerodynamic and pitch calibration inspection\");\n    } else if (Wind_Speed > 5 && ((power_pct >= 0.70 && power_pct <= 0.80) || (Performance_Index >= 0.80 && Performance_Index <= 0.90))) {\n        anomaly_array.push(\"PERFORMANCE\");\n        turbine_reasons.push(\"Performance warning\");\n        actions.push(\"Check blade pitch schedules and yaw alignment\");\n    }\n\n    if (Gear_Oil_Temp > 80 || Transformer_Temp > 90 || Nacelle_Temp > 50) {\n        anomaly_array.push(\"THERMAL\");\n        turbine_reasons.push(\"Critical component overheating\");\n        actions.push(\"Inspect cooling system immediately\");\n    } else if ((Gear_Oil_Temp >= 75 && Gear_Oil_Temp <= 80) || (Transformer_Temp >= 85 && Transformer_Temp <= 90) || (Nacelle_Temp >= 45 && Nacelle_Temp <= 50)) {\n        anomaly_array.push(\"THERMAL\");\n        turbine_reasons.push(\"Thermal warning\");\n        actions.push(\"Monitor cooling performance\");\n    }\n\n    if (Grid_Voltage < 370 || Grid_Voltage > 430 || Grid_Frequency < 49.2 || Grid_Frequency > 50.7) {\n        anomaly_array.push(\"GRID\");\n        turbine_reasons.push(\"Critical grid excursion\");\n        actions.push(\"Verify grid connection and protection systems\");\n    } else if ((Grid_Voltage >= 370 && Grid_Voltage <= 379) || (Grid_Voltage >= 421 && Grid_Voltage <= 430) || (Grid_Frequency >= 49.3 && Grid_Frequency <= 49.4) || (Grid_Frequency >= 50.6 && Grid_Frequency <= 50.7)) {\n        anomaly_array.push(\"GRID\");\n        turbine_reasons.push(\"Grid warning\");\n        actions.push(\"Monitor power quality\");\n    }\n\n    if (Tower_Acc_X > 1500 || Tower_Acc_Y > 1500 || Drive_Train_Acceleration > 2500) {\n        anomaly_array.push(\"MECHANICAL\");\n        turbine_reasons.push(\"Critical structural vibration\");\n        actions.push(\"Inspect drivetrain and structural components immediately\");\n    } else if (Tower_Acc_X > 1000 || Tower_Acc_Y > 1000 || Drive_Train_Acceleration > 1500) {\n        anomaly_array.push(\"MECHANICAL\");\n        turbine_reasons.push(\"Mechanical vibration warning\");\n        actions.push(\"Inspect bearings and alignment\");\n    }\n\n    let turbine_status = \"NORMAL\";\n    if (turbine_reasons.some(r => r.toLowerCase().includes(\"critical\"))) {\n        turbine_status = \"CRITICAL\";\n    } else if (turbine_reasons.length > 0) {\n        turbine_status = \"WARNING\";\n    }\n\n    let overall_status = \"NORMAL\";\n    if (turbine_status === \"CRITICAL\" || data_quality_status === \"CRITICAL\") {\n        overall_status = \"CRITICAL\";\n    } else if (turbine_status === \"WARNING\" || data_quality_status === \"WARNING\") {\n        overall_status = \"WARNING\";\n    }\n\n    const final_reasons = [...dq_reasons, ...turbine_reasons].join(\" | \") || \"All parameters operating within safe limits.\";\n    const final_action = actions.join(\" ; \") || \"Continue normal monitoring.\";\n\n    return {\n        json: {\n          timestamp: Original_Timestamp,\n            overall_status,\n            turbine_status,\n            turbine_anomalies: anomaly_array.join(\", \"),\n            data_quality_status,\n            reason: final_reasons,\n            recommended_action: final_action\n        }\n    };\n});"
+      },
+      "id": "9b0991c4-7e64-4773-95ab-998d327e9015",
+      "name": "Code in JavaScript",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -304,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "CREATE TABLE IF NOT EXISTS Turbine_Anomaly_Log_v2 (\n    id SERIAL PRIMARY KEY,\n    timestamp TEXT,\n    overall_status VARCHAR(20),\n    turbine_status VARCHAR(20),\n    turbine_anomalies TEXT,\n    data_quality_status VARCHAR(20),\n    reason TEXT,\n    recommended_action TEXT\n);\n\nTRUNCATE TABLE Turbine_Anomaly_Log_v2;",
+        "options": {}
+      },
+      "id": "e3c9c595-f161-4b02-a89e-2ae78b88c9bf",
+      "name": "Execute a SQL query",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -80,
+        0
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "turbine_anomaly_log_v2",
+          "mode": "list",
+          "cachedResultName": "turbine_anomaly_log_v2"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "overall_status",
+              "displayName": "overall_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "turbine_status",
+              "displayName": "turbine_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "turbine_anomalies",
+              "displayName": "turbine_anomalies",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "data_quality_status",
+              "displayName": "data_quality_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "recommended_action",
+              "displayName": "recommended_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "8a088ed6-32d4-4e13-9ce2-b7564a205bf4",
+      "name": "Insert rows in a table",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -80,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -752,
+        96
+      ],
+      "id": "d1929926-a677-4fd2-b964-960a2e751d29",
+      "name": "When Executed by Another Workflow"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Select rows from a table": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Insert rows in a table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        []
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Select rows from a table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "8a7a7aca-081c-4a27-83c7-f8ce84e8c028",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "REMOVED"
+  },
+  "nodeGroups": [],
+  "id": "EpYXVJtJ0O3pk1yC",
+  "tags": []
+}

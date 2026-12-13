@@ -1,0 +1,192 @@
+{
+  "name": "Master Workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -96
+      ],
+      "id": "9d7a30c4-7d41-4015-9651-a7feb1d75f7c",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "9EcfT5eGpPXWPqQf",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/9EcfT5eGpPXWPqQf",
+          "cachedResultName": "WF1 - Data Ingestion"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        -336,
+        -96
+      ],
+      "id": "963f36aa-eda7-4573-83a8-83c4042b1e67",
+      "name": "Call 'WF1 - Data Ingestion'"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "VEtxt238I8D0AuY6",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/VEtxt238I8D0AuY6",
+          "cachedResultName": "Data Cleaning Workflow"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        -112,
+        -96
+      ],
+      "id": "92ccc92c-dda7-4a3d-b3bb-0aa435dc5ac1",
+      "name": "Call 'Data Cleaning Workflow'"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "DymkYkNNc6t0hPk0",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/DymkYkNNc6t0hPk0",
+          "cachedResultName": "SQL_Dataload"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        112,
+        -96
+      ],
+      "id": "cd2864fb-cb71-4e4e-a52e-63d8f33fbb5a",
+      "name": "Call 'SQL_Dataload'"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "EpYXVJtJ0O3pk1yC",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/EpYXVJtJ0O3pk1yC",
+          "cachedResultName": "Anomaly_detect_Codenode"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        336,
+        -96
+      ],
+      "id": "34da03c2-fa76-4421-920a-99d4e0d0e75c",
+      "name": "Call 'Anomaly_detect_Codenode'"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Call 'WF1 - Data Ingestion'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'WF1 - Data Ingestion'": {
+      "main": [
+        [
+          {
+            "node": "Call 'Data Cleaning Workflow'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'Data Cleaning Workflow'": {
+      "main": [
+        [
+          {
+            "node": "Call 'SQL_Dataload'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'SQL_Dataload'": {
+      "main": [
+        [
+          {
+            "node": "Call 'Anomaly_detect_Codenode'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "6bcd0b94-a8d8-4ca3-9e69-5db680973bb6",
+  "meta": {
+    "instanceId": "REMOVED"
+  },
+  "nodeGroups": [],
+  "id": "P8kof7azclDBuTrz",
+  "tags": []
+}

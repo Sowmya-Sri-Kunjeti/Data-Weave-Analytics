@@ -1,0 +1,112 @@
+{
+  "name": "WF3 - SQL_Dataload",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{$json.createTableSQL}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        448,
+        0
+      ],
+      "id": "9074dcee-50d7-4c52-897e-8c224b9bd0b2",
+      "name": "Execute a SQL query"
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "# Get all rows from the previous node\nrows = [item[\"json\"] for item in _items]\n\nif len(rows) == 0:\n    raise Exception(\"No rows found.\")\n\n# ---------------------------------------------------\n# Table name\n# ---------------------------------------------------\ntable_name = \"wind_turbine_data_v2\"\n\n# ---------------------------------------------------\n# Get all column names\n# ---------------------------------------------------\ncolumns = list(rows[0].keys())\n\n# ---------------------------------------------------\n# Function to infer PostgreSQL datatype\n# ---------------------------------------------------\ndef infer_type(values):\n\n    data_type = \"TEXT\"\n\n    for value in values:\n\n        if value is None or value == \"\":\n            continue\n\n        if isinstance(value, bool):\n            return \"BOOLEAN\"\n\n        elif isinstance(value, int):\n            data_type = \"INTEGER\"\n\n        elif isinstance(value, float):\n            data_type = \"NUMERIC\"\n\n        else:\n            return \"TEXT\"\n\n    return data_type\n\n# ---------------------------------------------------\n# Build CREATE TABLE SQL\n# ---------------------------------------------------\ncolumn_defs = []\n\nfor col in columns:\n\n    values = []\n\n    for row in rows:\n        values.append(row.get(col))\n\n    sql_type = infer_type(values)\n\n    column_defs.append(f'\"{col}\" {sql_type}')\n\ncreate_table_sql = (\n    f'CREATE TABLE IF NOT EXISTS \"{table_name}\" (\\n'\n    + \",\\n\".join(column_defs)\n    + \"\\n);\"\n)\n\n# ===================================================\n# INSERT THIS NEW SECTION HERE\n# ===================================================\n\n# ---------------------------------------------------\n# Build INSERT SQL\n# ---------------------------------------------------\n\ncolumn_names = \", \".join([f'\"{c}\"' for c in columns])\n\nvalue_rows = []\n\nfor row in rows:\n\n    values = []\n\n    for col in columns:\n\n        value = row.get(col)\n\n        if value is None:\n            values.append(\"NULL\")\n\n        elif isinstance(value, str):\n            values.append(\"'\" + value.replace(\"'\", \"''\") + \"'\")\n\n        elif isinstance(value, bool):\n            values.append(\"TRUE\" if value else \"FALSE\")\n\n        else:\n            values.append(str(value))\n\n    value_rows.append(\"(\" + \", \".join(values) + \")\")\n\ninsert_sql = (\n    f'INSERT INTO \"{table_name}\" ({column_names})\\n'\n    + \"VALUES\\n\"\n    + \",\\n\".join(value_rows)\n    + \";\"\n)\n\n# ===================================================\n# RETURN\n# ===================================================\n\nreturn [\n    {\n        \"json\": {\n            \"tableName\": table_name,\n            \"createTableSQL\": create_table_sql,\n            \"insertSQL\": insert_sql,\n            \"insertData\": rows\n        }\n    }\n]"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "359e77d8-5aac-457a-b5d6-cb3dfe6517de",
+      "name": "Code in Python"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{\n\"TRUNCATE TABLE wind_turbine_data_v2;\\n\" +\n$('Code in Python').item.json.insertSQL\n}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        672,
+        0
+      ],
+      "id": "d949e26c-ea45-4261-9f30-154985b9fac6",
+      "name": "Execute a SQL query1"
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "4aa7aa38-7b38-482c-9d3f-f60a49944e2f",
+      "name": "When Executed by Another Workflow"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Code in Python": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Code in Python",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "49f2bbcc-0563-4f61-9476-df7ab708878a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "REMOVED"
+  },
+  "nodeGroups": [],
+  "id": "DymkYkNNc6t0hPk0",
+  "tags": []
+}

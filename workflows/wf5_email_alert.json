@@ -1,0 +1,234 @@
+{
+  "name": "WF5 - Email Alert",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -480,
+        -144
+      ],
+      "id": "3dd537a2-3f75-4f7c-9f4e-78d9f91cd7b8",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM (\n  SELECT timestamp, overall_status, turbine_anomalies, \n         data_quality_status, reason, recommended_action\n  FROM \"turbine_anomaly_log_v2\"\n  ORDER BY timestamp DESC\n  LIMIT 18\n) sub\nORDER BY timestamp ASC;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -320,
+        -144
+      ],
+      "id": "e33a061f-a69a-4f26-81cb-10963c2a4d10",
+      "name": "Execute a SQL query"
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "data = _items[0][\"json\"]\ncritical_rows = data[\"critical_rows\"]\nwarning_rows = data[\"warning_rows\"]\n\ndef format_line(row):\n    return f\"{row['timestamp']} — {row['reason']}. Recommended action: {row['recommended_action']}\"\n\ncritical_lines = [format_line(r) for r in critical_rows]\nwarning_lines = [format_line(r) for r in warning_rows]\n\n# Category tally for the LLM summary step\nall_flagged = critical_rows + warning_rows\ncategories = []\nfor row in all_flagged:\n    categories.extend([c.strip() for c in row[\"turbine_anomalies\"].split(\",\")])\n\ncategory_counts = {}\nfor c in categories:\n    category_counts[c] = category_counts.get(c, 0) + 1\n\nall_categories = {\"PERFORMANCE\", \"THERMAL\", \"GRID\", \"MECHANICAL\"}\nmissing_categories = list(all_categories - set(category_counts.keys()))\n\noutput = {\n    \"critical_count\": data[\"critical_count\"],\n    \"warning_count\": data[\"warning_count\"],\n    \"normal_count\": data[\"normal_count\"],\n    \"critical_lines\": critical_lines,\n    \"warning_lines\": warning_lines,\n    \"category_counts\": category_counts,\n    \"missing_categories\": missing_categories,\n    \"has_anomalies\": data[\"has_anomalies\"]\n}\n\nreturn [{\"json\": output}]"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        80,
+        -144
+      ],
+      "id": "b2de01d7-9795-42a8-8d07-d4a24e8b0d1c",
+      "name": "Code in Python"
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "critical_rows = []\nwarning_rows = []\nnormal_count = 0\n\nfor item in _items:\n    row = dict(item[\"json\"])\n    status = row.get(\"overall_status\")\n    \n    if status == \"CRITICAL\":\n        critical_rows.append(row)\n    elif status == \"WARNING\":\n        warning_rows.append(row)\n    elif status == \"NORMAL\":\n        normal_count += 1\n\noutput = {\n    \"critical_count\": len(critical_rows),\n    \"warning_count\": len(warning_rows),\n    \"normal_count\": normal_count,\n    \"critical_rows\": critical_rows,\n    \"warning_rows\": warning_rows,\n    \"has_anomalies\": (len(critical_rows) + len(warning_rows)) > 0\n}\n\nreturn [{\"json\": output}]"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -112,
+        -144
+      ],
+      "id": "a39afdb7-1b1f-4718-91cd-4b41d998783e",
+      "name": "Code in Python1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  model: \"llama-3.3-70b-versatile\",\n  messages: [\n    {\n      role: \"system\",\n      content: \"You write one concise summary sentence for a wind turbine anomaly alert email. Only output the sentence, no preamble, no quotes.\"\n    },\n    {\n      role: \"user\",\n      content: \"Batch results: \" + $json.critical_count + \" CRITICAL, \" + $json.warning_count + \" WARNING readings. Category counts: \" + JSON.stringify($json.category_counts) + \". Categories with zero anomalies: \" + JSON.stringify($json.missing_categories) + \". Write one summary sentence like: 'Of the readings in this batch, X were classified CRITICAL and Y WARNING, primarily related to [category] performance. No [missing categories] anomalies were detected in this batch.'\"\n    }\n  ],\n  temperature: 0.3,\n  max_tokens: 150\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        384,
+        -144
+      ],
+      "id": "7a038280-5c31-428a-acd7-4edad37c9f70",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "data = _items[0][\"json\"]\n\n# Extract the LLM-generated summary sentence\nsummary = data[\"choices\"][0][\"message\"][\"content\"].strip()\n\ncritical_lines = data[\"critical_lines\"]\nwarning_lines = data[\"warning_lines\"]\ncritical_count = data[\"critical_count\"]\nwarning_count = data[\"warning_count\"]\n\nbody_parts = []\nbody_parts.append(\"Hi team,\")\nbody_parts.append(\"\")\nbody_parts.append(\"The DataWeave anomaly detection pipeline has flagged the following issues in the latest data batch:\")\nbody_parts.append(\"\")\n\nif critical_count > 0:\n    body_parts.append(f\"🔴 CRITICAL ({critical_count} reading{'s' if critical_count != 1 else ''})\")\n    for line in critical_lines:\n        body_parts.append(line)\n    body_parts.append(\"\")\n\nif warning_count > 0:\n    body_parts.append(f\"🟠 WARNING ({warning_count} reading{'s' if warning_count != 1 else ''})\")\n    for line in warning_lines:\n        body_parts.append(line)\n    body_parts.append(\"\")\n\nbody_parts.append(f\"Summary: {summary}\")\nbody_parts.append(\"\")\nbody_parts.append(\"Full details are available in the Anomaly Log dashboard.\")\nbody_parts.append(\"\")\nbody_parts.append(\"— DataWeave Analytics (automated alert)\")\n\nemail_body = \"\\n\".join(body_parts)\n\nreturn [{\"json\": {\"email_body\": email_body, \"has_anomalies\": (critical_count + warning_count) > 0}}]"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        576,
+        112
+      ],
+      "id": "dec472ec-78a9-4690-aa8e-916c8ad08437",
+      "name": "Code in Python2"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        352,
+        128
+      ],
+      "id": "24f2ef99-3d95-4eb9-b1fd-3543547318af",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "DataWeave Anomaly Alert — Latest Batch",
+        "message": "={{ $json.email_body }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        784,
+        112
+      ],
+      "id": "c742eeeb-e873-4097-a771-d47f8bfab6c1",
+      "name": "Create a draft",
+      "webhookId": "REMOVED"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "Code in Python1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in Python": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in Python1": {
+      "main": [
+        [
+          {
+            "node": "Code in Python",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Code in Python2": {
+      "main": [
+        [
+          {
+            "node": "Create a draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Code in Python2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "d0391252-31fa-4765-957d-d041272498d4",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1c4b4a7c30d02bd2cb356bb4ec21427c0bb72dfdaafdfef09c7c3004265dadec"
+  },
+  "nodeGroups": [],
+  "id": "0TTjUl8CsOJGY68R",
+  "tags": []
+}
