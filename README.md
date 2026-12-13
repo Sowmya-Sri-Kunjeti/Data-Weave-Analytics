@@ -136,6 +136,11 @@ DataWeave-Analytics/
 
 ---
 
+## 📥 Import the workflows
+In n8n: **Workflows → Import from file**, choose a JSON from `workflows/`. Then reconnect your own credentials (Google Drive, Postgres, Groq, Gmail) and re-link the sub-workflow IDs in the master workflow.
+
+---
+
 ## 📌 Dataset
 
 Built on the [Kelmarsh Wind Farm](https://zenodo.org/records/5841834) open SCADA dataset (Kelmarsh 3, Senvion MM92 turbine), publicly released for research and educational use.
