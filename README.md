@@ -131,14 +131,6 @@ DataWeave-Analytics/
     └── screenshots/         # Power BI dashboard screenshots
 ```
 
----
-
-## 🎥 Demo Videos
-
-- **Project Introduction & Master Workflow Overview** — [link]
-- **Power BI Dashboards Walkthrough** — [link]
-
-*(Replace with your Loom links once uploaded)*
 
 ---
 
